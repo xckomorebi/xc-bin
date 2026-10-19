@@ -2,7 +2,7 @@
 
 _ccenv() {
     local -a subcmds
-    subcmds=(enable disable status list edit)
+    subcmds=(enable run disable status list edit)
 
     if (( CURRENT == 2 )); then
         _describe 'command' subcmds
@@ -10,7 +10,7 @@ _ccenv() {
     fi
 
     case "$words[2]" in
-        enable)
+        enable|run)
             if (( CURRENT == 3 )); then
                 local -a profiles
                 local profiles_file="$HOME/.claude/profiles.toml"

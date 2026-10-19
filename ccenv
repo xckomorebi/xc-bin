@@ -21,6 +21,23 @@ PROFILE_KEYS = [
     "ANTHROPIC_DEFAULT_HAIKU_MODEL",
 ]
 
+# profiles.toml key -> env key
+PROFILE_ENV_MAP = {
+    "base_url": "ANTHROPIC_BASE_URL",
+    "auth_token": "ANTHROPIC_AUTH_TOKEN",
+    "opus_model": "ANTHROPIC_DEFAULT_OPUS_MODEL",
+    "sonnet_model": "ANTHROPIC_DEFAULT_SONNET_MODEL",
+    "haiku_model": "ANTHROPIC_DEFAULT_HAIKU_MODEL",
+}
+
+
+def profile_env(profile):
+    return {
+        env_key: str(profile[toml_key])
+        for toml_key, env_key in PROFILE_ENV_MAP.items()
+        if toml_key in profile
+    }
+
 
 def load_settings():
     if not os.path.exists(SETTINGS_PATH):
@@ -62,16 +79,7 @@ def cmd_enable_core(name, profiles):
     for key in PROFILE_KEYS:
         env.pop(key, None)
 
-    mapping = {
-        "base_url": "ANTHROPIC_BASE_URL",
-        "auth_token": "ANTHROPIC_AUTH_TOKEN",
-        "opus_model": "ANTHROPIC_DEFAULT_OPUS_MODEL",
-        "sonnet_model": "ANTHROPIC_DEFAULT_SONNET_MODEL",
-        "haiku_model": "ANTHROPIC_DEFAULT_HAIKU_MODEL",
-    }
-    for toml_key, env_key in mapping.items():
-        if toml_key in profile:
-            env[env_key] = str(profile[toml_key])
+    env.update(profile_env(profile))
 
     save_settings(settings)
     write_current_profile(name)
@@ -85,6 +93,31 @@ def cmd_enable(args):
         print(f"Profile '{name}' not found in {PROFILES_PATH}")
         sys.exit(1)
     cmd_enable_core(name, profiles)
+
+
+def cmd_run(args):
+    """Run claude with a profile's env: `ccenv run <profile> [--] [claude args...]`.
+
+    Replaces this process with claude, so signals, the TTY and the exit code
+    pass straight through. Keys the profile does not set are removed from the
+    environment, matching `enable`.
+    """
+    name = args.profile
+    profiles = load_profiles()
+    if name not in profiles:
+        print(f"Profile '{name}' not found in {PROFILES_PATH}", file=sys.stderr)
+        sys.exit(1)
+
+    env = os.environ.copy()
+    for key in PROFILE_KEYS:
+        env.pop(key, None)
+    env.update(profile_env(profiles[name]))
+
+    try:
+        os.execvpe("claude", ["claude", *args.claude_args], env)
+    except FileNotFoundError:
+        print("claude not found on PATH", file=sys.stderr)
+        sys.exit(127)
 
 
 def cmd_disable(_args):
@@ -152,7 +185,7 @@ COMPLETION_SCRIPT = r'''#compdef ccenv
 
 _ccenv() {
     local -a subcmds
-    subcmds=(enable disable status list edit)
+    subcmds=(enable run disable status list edit)
 
     if (( CURRENT == 2 )); then
         _describe 'command' subcmds
@@ -160,7 +193,7 @@ _ccenv() {
     fi
 
     case "$words[2]" in
-        enable)
+        enable|run)
             if (( CURRENT == 3 )); then
                 local -a profiles
                 local profiles_file="$HOME/.claude/profiles.toml"
@@ -194,6 +227,10 @@ def main():
     p_enable.add_argument("profile", help="Profile name")
     p_enable.set_defaults(func=cmd_enable)
 
+    p_run = sub.add_parser("run", help="Run claude with a profile: ccenv run <profile> [--] [args...]")
+    p_run.add_argument("profile", help="Profile name")
+    p_run.set_defaults(func=cmd_run)
+
     p_disable = sub.add_parser("disable", help="Deactivate the current profile")
     p_disable.set_defaults(func=cmd_disable)
 
@@ -209,7 +246,16 @@ def main():
     p_completion = sub.add_parser("completion", help="Output zsh completion script")
     p_completion.set_defaults(func=cmd_completion)
 
-    args = parser.parse_args()
+    # For `run`, everything after the profile goes to claude untouched, so
+    # split it off before argparse tries to parse claude's flags.
+    argv = sys.argv[1:]
+    claude_args = []
+    if len(argv) >= 2 and argv[0] == "run" and not argv[1].startswith("-"):
+        argv, claude_args = argv[:2], argv[2:]
+        if claude_args[:1] == ["--"]:
+            claude_args = claude_args[1:]
+    args = parser.parse_args(argv)
+    args.claude_args = claude_args
     args.func(args)  # pyright: ignore[reportArgumentType]
 
 
