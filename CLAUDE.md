@@ -23,7 +23,7 @@ There is no build, lint, or test setup. To check a change, run the script direct
 
 ## Notable scripts
 
-- `ccenv`: switches Claude Code API profiles. It reads profiles from `~/.claude/profiles.toml`, writes the `ANTHROPIC_*` keys listed in `PROFILE_KEYS` into the `env` block of `~/.claude/settings.json`, and records the active profile name in `~/.claude/current_profile`. It edits the user's real settings file, so test carefully. `ccenv run <profile> [args...]` instead execs `claude` with the profile's env set in-process, leaving `settings.json` untouched.
+- `ccenv`: switches Claude Code API profiles. It reads profiles from `~/.claude/profiles.toml`, writes the `ANTHROPIC_*` keys listed in `PROFILE_KEYS` into the `env` block of `~/.claude/settings.json`, and records the active profile name in `~/.claude/current_profile`. A profile's `model` key is the default for all four model tiers (opus/sonnet/haiku/fable); a specific `<tier>_model` key overrides it. It edits the user's real settings file, so test carefully. `ccenv run <profile> [args...]` instead execs `claude` with the profile's env set in-process, leaving `settings.json` untouched.
 - `get_skip_tests.py`: reads `skipped_tests.txt` in the current directory (`#` comments allowed) and prints a `-skip 'A|B'` flag for `go test`.
 - `cpgoversion`: in a Go module repo, works out the pseudo-version for `HEAD` from `origin` via `go list -m` and copies it to the clipboard.
 

@@ -19,6 +19,7 @@ PROFILE_KEYS = [
     "ANTHROPIC_DEFAULT_OPUS_MODEL",
     "ANTHROPIC_DEFAULT_SONNET_MODEL",
     "ANTHROPIC_DEFAULT_HAIKU_MODEL",
+    "ANTHROPIC_DEFAULT_FABLE_MODEL",
 ]
 
 # profiles.toml key -> env key
@@ -28,15 +29,24 @@ PROFILE_ENV_MAP = {
     "opus_model": "ANTHROPIC_DEFAULT_OPUS_MODEL",
     "sonnet_model": "ANTHROPIC_DEFAULT_SONNET_MODEL",
     "haiku_model": "ANTHROPIC_DEFAULT_HAIKU_MODEL",
+    "fable_model": "ANTHROPIC_DEFAULT_FABLE_MODEL",
 }
+
+# Model tier keys, for which "model" acts as a default
+MODEL_TOML_KEYS = ["opus_model", "sonnet_model", "haiku_model", "fable_model"]
 
 
 def profile_env(profile):
-    return {
+    env = {
         env_key: str(profile[toml_key])
         for toml_key, env_key in PROFILE_ENV_MAP.items()
         if toml_key in profile
     }
+    # "model" is the default for every tier a specific *_model key overrides
+    if "model" in profile:
+        for toml_key in MODEL_TOML_KEYS:
+            env.setdefault(PROFILE_ENV_MAP[toml_key], str(profile["model"]))
+    return env
 
 
 def load_settings():
